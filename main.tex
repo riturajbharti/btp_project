@@ -1,0 +1,602 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{stfloats}    % better placement control for double-column floats
+\usepackage{tabularx}    % X column (auto-width) for full-width tables
+\usepackage{enumitem}    % nicer itemize options inside table cells
+\usepackage{booktabs}    % you already have this, good for nicer tables
+\usepackage{caption}     % optional: for caption formatting if needed
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usepackage{soul}
+\usepackage{xcolor}
+\usetikzlibrary{shapes.geometric, arrows, positioning, calc, shapes.misc}
+
+\begin{document}
+
+\title{Post-Quantum Cryptography for Smart Grid and Smart Energy Systems}
+
+
+\author{
+  \IEEEauthorblockN{Pawan Singh Mehra}
+  \IEEEauthorblockA{Dept. of Computer Science and Engineering\\
+    Delhi Technological University, Delhi, India\\
+    pawansingh@dtu.ac.in}
+  \and
+  \IEEEauthorblockN{Rituraj Bharti}
+  \IEEEauthorblockA{Dept. of Computer Science and Engineering\\
+    Delhi Technological University, Delhi, India\\
+    riturajbharti\_co22a6\_43@dtu.ac.in}
+  \and
+  \IEEEauthorblockN{Devansh Singh}
+  \IEEEauthorblockA{Dept. of Computer Science and Engineering\\
+    Delhi Technological University, Delhi, India\\
+    devanshsingh\_co22a3\_69@dtu.ac.in}
+  \and
+  \IEEEauthorblockN{Rohan Bhardwaj}
+  \IEEEauthorblockA{Dept. of Computer Science and Engineering\\
+    Delhi Technological University, Delhi, India\\
+    rohanbhardwaj\_co22a6\_45@dtu.ac.in}
+}
+
+\maketitle
+
+%------------------------------------------------
+\begin{abstract}
+
+Smart grid systems are based on the ongoing telemetry between the smart meters that are resource constrained and the central utility servers. Nevertheless, the advent of large-scale quantum computing erodes the security of classical public-key cryptographic systems that are being deployed in Advanced Metering Infrastructure (AMI). Post-Quantum Cryptography (PQC) has quantum-resistant variants; however, its repeated application generates high overhead in computational and communication requirements, invalidating its application to high frequency telemetry in a limited resource environment. In this paper, a quantum-resistant hash-ratcheting communication architecture is proposed to suit the smart grid-based systems. The given methodology limits computationally costly PQC functionality to the step of the session initiation, and ensures continuous transmission of telemetry due to the use of a lightweight key ratcheting algorithm in the form of a hash-chain. The structure guarantees the forward secrecy, replay protection, identity binding and resilience to packet loss by a self-healing synchronisation protocol. Moreover, a context-sensitive rekeying policy will be presented and allow to flexibly adjust the security parameters depending on grid conditions. The requisite verification with the Scyther tool \hl{under the} Dolev-Yao adversarial model confirms that the protocol is secure, authenticated and synchronised. Through performance analysis, it is shown that the proposed framework results in far less computational overhead than pure PQC-based strategy, which enables it to be deployed to resource-constrained smart grid environments.
+
+\end{abstract}
+
+\begin{IEEEkeywords}
+Post-Quantum Cryptography, Smart Grid Security, Hash Chains, Key Ratcheting, AMI Security, Formal Verification
+\end{IEEEkeywords}
+
+%------------------------------------------------
+%------------------------------------------------
+\section{Introduction}
+
+The turnover toward the Smart Grid (SG) as a form of the redesigning of the conventional electrical infrastructure is a significant shift toward an extremely interconnected Cyber-Physical System (CPS). The change comes about owing to the incorporation of Information Technology (IT) and Operational Technology (OT) through which two-way communication and power flows can occur \cite{s21041554}. On the edge of this ecosystem, Advanced Metering Infrastructure (AMI) has millions of resource-constrained smart meters, contributing to constant transmission of the telemetry data, such as energy consumption, voltage levels, and load statistics, to utility providers. The efficiency and effectiveness of the smart grid is pegged on the fact of a secure and continuous exchange of this data.
+
+Greater connectivity however tremendously enlarges the attack surface. Smart \hl{grid} networks are based on heterogeneous communication networks, including the power-line communication (PLC) and RF mesh networks, which tend to be not reliable and can be associated with latency and packet loss. In addition, the edge devices are highly constrained in computing, memory and energy \cite{Enhanching-security, comparision-ecc-rsa}, such that it is hard to implement powerful security controls which can be used to provide confidentiality, integrity and authentication without high overhead.
+
+The existing smart grid systems largely depend on the classical public-key cryptography (PKC), such as RSA and elliptic curve cryptography (ECC), to provide secure communication. These foundations are however threatened by the advent of quantum computing. The integer factorization and discrete logarithm \hl{problems} can be solved effectively using quantum algorithms like the Shor algorithm making RSA and ECC insecure \cite{Post-Quantum-Cryptography-a-review, quantum-man-in-middle}. It is also further enhanced by attacks of the type of Harvest Now, Decrypt Later (HNDL), in which enemies save encrypted data to be decrypted later during quantum use \cite{khodaiemehr2023navigating}. Since the infrastructure of smart grids will last a long time, postponing quantum-safe use poses grave security dangers.
+
+Whereas post-quantum cryptographic (PQC) algorithms like CRYSTALS-Kyber (ML-KEM) and CRYSTALS-Dilithium (ML-DSA) are now standardised \cite{CRYSTALS-Kyber, CRYSTALS-Dilithium}, they are computationally too expensive to be used in resource-constrained AMI systems with frequency.
+The contributions primarily are as follows:
+\begin{itemize}
+\item An AMI system quantum resilient communication framework
+\item Post-quantum initialisation and the combination of lightweight hash-based key ratcheting.
+\item A recovery mechanism that can be used in the unreliable grid communication network on Desynchronisation.
+\item A strong adversarial model of formal security verification.
+\end{itemize}
+%------------------------------------------------
+\section{Related Work}
+
+Conventional public-key infrastructure has long been used in secure communication in smart grids. 
+Ayub et al. \cite{ayub-2023} suggested an ECC-based authentication scheme \hl{for demand} response and Hu et al. \cite{app14083187} suggested an ECC-based authenticated key agreement (AKA) protocol to AMI. Even though they are efficient, these schemes are susceptible to Ephemeral Secret Leakage (ESL) and quantum attacks of the future. In an attempt to increase the adherence to the current cybersecurity standards, Jablonski and Dylewski \cite{jabonski-2025} came up with a dynamic authentication cryptosystem that involves One-Time Pad (OTP) and RSA. When attaining mitigation of replay and impersonation attacks, \hl{it remains} long-term quantum unresistant, as it is based on the use of RSA.
+
+Recent research has considered adapting post-quantum cryptography (PQC) into IoT and cyber-physical systems to deal with quantum threats. Bera and Sikdar \cite{10738045} suggested a mutual authentication and key agreement (MAKA) protocol using a mutual authentication and key agreement Ring Learning With Errors problem, which provides resistance to classical and quantum adversaries. In a similar fashion, Al-Zubaidie and Tregi \cite{al-zubaidie-2025} created a smart grid architecture that integrates Kyber to exchange keys, FALCON to exchange signatures and zk-STARK to verify privacy.
+
+Because of the expensive computational cost of PQC, the hybrid and offloading methods have been developed. Elnour \cite{elnour-2026} has suggested a hybrid architecture based on Kyber-768, Dilithium-III and AES-GCM with adaptive delegation to edge gateways on operations with heavy cryptography. Such methods are effective, but add more assumptions of trust and extra communication overhead.
+
+Alternative mechanisms of key ratcheting are based on the hash algorithm, which is efficient in providing constant data protection. Ratcheting is commonly applied in secure messaging protocols to guarantee forward secrecy by deriving session keys with weak hash functions such as SHA-3. Even in case the future states are spoilt, hash chains avoid backward key recovery \cite{A-survey-on-key-management-and-authentication-approaches}. Nevertheless, the majority of ratcheting protocols are still based on classical Diffie-Hellman (DH) or Elliptic Curve Diffie-Hellman (ECDH) to generate the initial keys, so they are susceptible to quantum attacks.
+
+In general, the current solutions indicate an apparent trade-off: classical schemes are effective, yet they are vulnerable to quantum adversaries, whereas pure PQC schemes have high computational and communication costs which are not suitable in the delivery of permanent smart grid telemetry. Hybrid offloading models decrease local computation \hl{but introduce additional trust assumptions} and worsen latency..
+
+It is interesting to note that there is no lightweight end-to-end security framework which limits the costly PQC operations to session setup as it also provides high frequency telemetry with low cost symmetric key evolution. Moreover, existing schemes are not flexible to dynamism of the grid and use static rekeying strategies. These gaps are filled in this work by suggesting a hybrid post-quantum hash-ratcheting framework that is adapted to the requirements and operational peculiarities of smart grid settings.
+%------------------------------------------------
+\section{System Model and Threat Model}
+
+\subsection{System Model}
+
+The given framework is to be used in the secure communication of Smart Grid Advanced Metering Infrastructure (AMI). The AMI provides sustained telemetry communication between smart meters installed at the consumer premises and central utility servers tasked with monitoring and control of the grid operations. Since there are many edge devices with limited resources, security mechanisms need to be guaranteed to be highly secure with less computational costs.
+
+% --- METHODOLOGY FLOW DIAGRAM ---
+% \begin{figure*}[htbp]
+% \centering
+% \resizebox{0.88\textwidth}{!}{
+% \begin{tikzpicture}[
+%     >=stealth,
+%     auto,
+%     font=\sffamily\small,
+%     entity/.style={
+%         draw,
+%         rounded corners,
+%         minimum width=3.5cm,
+%         minimum height=1cm,
+%         align=center
+%     },
+%     phase/.style={
+%         fill=gray!20,
+%         minimum width=15cm,
+%         minimum height=0.6cm,
+%         align=center
+%     },
+%     note/.style={
+%         align=left,
+%         text width=4.8cm
+%     },
+%     recovery/.style={
+%         draw,
+%         rounded corners,
+%         fill=orange!10,
+%         align=left,
+%         text width=5.3cm,
+%         inner sep=5pt
+%     }
+% ]
+
+%     % Nodes
+%     \node[entity, fill=blue!10] (meter)
+%     {\textbf{Smart Meter} ($M_i$)};
+
+%     \node[entity, fill=green!10, right=9cm of meter] (server)
+%     {\textbf{Utility Server} ($S$)};
+
+%     % Lifelines
+%     \draw[thick, dashed] (meter.south) -- ++(0,-12.8) coordinate (m_end);
+%     \draw[thick, dashed] (server.south) -- ++(0,-12.8) coordinate (s_end);
+
+%     % Phase 1 Box
+%     \node[phase] at ($(meter.south)!0.5!(server.south) + (0,-0.5)$)
+%     {\textbf{Phase 1: PQC Initialization \& Secure Anchor Binding}};
+
+%     % Phase 1 Interaction
+%     \draw[<->, thick]
+%     ($(meter.south) + (0,-1.5)$) --
+%     node[above] {Kyber-768 \& Dilithium-III Handshake (Establish Root Key $SK_0$)}
+%     ($(server.south) + (0,-1.5)$);
+
+%     % Meter-side anchor generation
+%     \node[note, anchor=west] at ($(meter.south) + (0.5,-2.45)$)
+%     {1. Generate Seed $R_N$\\
+%      2. Compute Chain $R_{i-1} = H(R_i)$\\
+%      3. Trust Anchor $= R_0$};
+
+%     % Anchor transmission
+%     \draw[->, thick]
+%     ($(meter.south) + (0,-3.65)$) --
+%     node[above] {$C_{anchor} = Enc_{SK_0}(R_0 \parallel Sign_{sk_M}(R_0))$}
+%     ($(server.south) + (0,-3.65)$);
+
+%     % Server-side anchor verification
+%     \node[note, anchor=east] at ($(server.south) + (-0.5,-4.45)$)
+%     {1. Verify PQC Signature\\
+%      2. Store Trust Anchor $R_0$};
+
+%     % Phase 2 and 3 Box
+%     \node[phase] at ($(meter.south)!0.5!(server.south) + (0,-5.35)$)
+%     {\textbf{Phase 2 \& 3: Context-Aware Key Ratcheting \& Self-Healing Telemetry}};
+
+%     % Telemetry k=1 preparation
+%     \node[note, anchor=west] at ($(meter.south) + (0.5,-6.25)$)
+%     {1. Derive $SK_1$ via KDF\\
+%      2. $C_1 = Enc_{SK_1}(m_1)$};
+
+%     % Telemetry k=1 message
+%     \draw[->, thick]
+%     ($(meter.south) + (0,-7.05)$) --
+%     node[above] {$Msg_1 = R_1 \parallel C_1$}
+%     ($(server.south) + (0,-7.05)$);
+
+%     % Server verification for k=1
+%     \node[note, anchor=east] at ($(server.south) + (-0.5,-7.85)$)
+%     {1. Verify $H(R_1) \stackrel{?}{=} R_0$\\
+%      2. Derive $SK_1$, Decrypt $C_1$};
+
+%     % Simulated packet loss k=2
+%     \draw[->, thick, dashed, red]
+%     ($(meter.south) + (0,-8.95)$) --
+%     node[above, text=red] {$Msg_2$ (Lost / Dropped by Grid Noise)}
+%     ($(server.south) + (-3.5,-8.95)$);
+
+%     \node[cross out, draw=red, thick, minimum size=0.5cm]
+%     at ($(server.south) + (-3.5,-8.95)$) {};
+
+%     % Telemetry k=3 preparation
+%     \node[note, anchor=west] at ($(meter.south) + (0.5,-10.05)$)
+%     {1. Derive $SK_3$\\
+%      2. $C_3 = Enc_{SK_3}(m_3)$};
+
+%     % Telemetry k=3 message
+%     \draw[->, thick]
+%     ($(meter.south) + (0,-10.9)$) --
+%     node[above] {$Msg_3 = R_3 \parallel C_3$}
+%     ($(server.south) + (0,-10.9)$);
+
+%     % Fast-forward recovery block
+%     \node[recovery, anchor=east] at ($(server.south) + (-0.5,-12.15)$)
+%     {\textbf{Fast-Forward Recovery:}\\
+%      1. Verify $H^2(R_3) \stackrel{?}{=} R_1$\\
+%      2. Derive $SK_2$ then $SK_3$\\
+%      3. Decrypt $C_3$ successfully};
+
+% \end{tikzpicture}
+% }
+% \caption{Sequence diagram of the proposed Quantum-Resilient Hash-Ratcheting Protocol.}
+% \label{fig:methodology}
+% \end{figure*}
+% --- END METHODOLOGY FLOW DIAGRAM ---
+
+% --- METHODOLOGY FLOW DIAGRAM ---
+\begin{figure*}[htbp]
+\centering
+\resizebox{0.85\textwidth}{!}{
+\begin{tikzpicture}[
+    >=stealth,
+    auto,
+    font=\sffamily\small,
+    entity/.style={
+        draw,
+        rounded corners,
+        minimum width=3.5cm,
+        minimum height=1cm,
+        align=center
+    },
+    phase/.style={
+        fill=gray!20,
+        minimum width=15cm,
+        minimum height=0.5cm,
+        align=center
+    },
+    note/.style={
+        align=left,
+        text width=4.8cm
+    },
+    recovery/.style={
+        draw,
+        rounded corners,
+        fill=orange!10,
+        align=left,
+        text width=5.3cm,
+        inner sep=4pt
+    }
+]
+
+    % Nodes
+    \node[entity, fill=blue!10] (meter)
+    {\textbf{Smart Meter} ($M_i$)};
+
+    \node[entity, fill=green!10, right=9cm of meter] (server)
+    {\textbf{Utility Server} ($S$)};
+
+    % Lifelines (Compressed from -12.8 to -9.5)
+    \draw[thick, dashed] (meter.south) -- ++(0,-9.5) coordinate (m_end);
+    \draw[thick, dashed] (server.south) -- ++(0,-9.5) coordinate (s_end);
+
+    % Phase 1 Box
+    \node[phase] at ($(meter.south)!0.5!(server.south) + (0,-0.35)$)
+    {\textbf{Phase 1: PQC Initialization \& Secure Anchor Binding}};
+
+    % Phase 1 Interaction
+    \draw[<->, thick]
+    ($(meter.south) + (0,-1.05)$) --
+    node[above] {Kyber-768 \& Dilithium-III Handshake (Establish Root Key $SK_0$)}
+    ($(server.south) + (0,-1.05)$);
+
+    % Meter-side anchor generation
+    \node[note, anchor=west] at ($(meter.south) + (0.5,-1.7)$)
+    {1. Generate Seed $R_N$\\
+     2. Compute Chain $R_{i-1} = H(R_i)$\\
+     3. Trust Anchor $= R_0$};
+
+    % Anchor transmission
+    \draw[->, thick]
+    ($(meter.south) + (0,-2.55)$) --
+    node[above] {$C_{anchor} = Enc_{SK_0}(R_0 \parallel Sign_{sk_M}(R_0))$}
+    ($(server.south) + (0,-2.55)$);
+
+    % Server-side anchor verification
+    \node[note, anchor=east] at ($(server.south) + (-0.5,-3.1)$)
+    {1. Verify PQC Signature\\
+     2. Store Trust Anchor $R_0$};
+
+    % Phase 2 and 3 Box
+    \node[phase] at ($(meter.south)!0.5!(server.south) + (0,-3.8)$)
+    {\textbf{Phase 2 \& 3: Context-Aware Key Ratcheting \& Self-Healing Telemetry}};
+
+    % Telemetry k=1 preparation
+    \node[note, anchor=west] at ($(meter.south) + (0.5,-4.4)$)
+    {1. Derive $SK_1$ via KDF\\
+     2. $C_1 = Enc_{SK_1}(m_1)$};
+
+    % Telemetry k=1 message
+    \draw[->, thick]
+    ($(meter.south) + (0,-5.0)$) --
+    node[above] {$Msg_1 = R_1 \parallel C_1$}
+    ($(server.south) + (0,-5.0)$);
+
+    % Server verification for k=1
+    \node[note, anchor=east] at ($(server.south) + (-0.5,-5.5)$)
+    {1. Verify $H(R_1) \stackrel{?}{=} R_0$\\
+     2. Derive $SK_1$, Decrypt $C_1$};
+
+    % Simulated packet loss k=2
+    \draw[->, thick, dashed, red]
+    ($(meter.south) + (0,-6.25)$) --
+    node[above, text=red] {$Msg_2$ (Lost / Dropped by Grid Noise)}
+    ($(server.south) + (-3.5,-6.25)$);
+
+    \node[cross out, draw=red, thick, minimum size=0.5cm]
+    at ($(server.south) + (-3.5,-6.25)$) {};
+
+    % Telemetry k=3 preparation
+    \node[note, anchor=west] at ($(meter.south) + (0.5,-7.0)$)
+    {1. Derive $SK_3$\\
+     2. $C_3 = Enc_{SK_3}(m_3)$};
+
+    % Telemetry k=3 message
+    \draw[->, thick]
+    ($(meter.south) + (0,-7.6)$) --
+    node[above] {$Msg_3 = R_3 \parallel C_3$}
+    ($(server.south) + (0,-7.6)$);
+
+    % Fast-forward recovery block
+    \node[recovery, anchor=east] at ($(server.south) + (-0.5,-8.5)$)
+    {\textbf{Fast-Forward Recovery:}\\
+     1. Verify $H^2(R_3) \stackrel{?}{=} R_1$\\
+     2. Derive $SK_2$ then $SK_3$\\
+     3. Decrypt $C_3$ successfully};
+
+\end{tikzpicture}
+}
+\caption{Sequence diagram of the proposed Quantum-Resilient Hash-Ratcheting Protocol.}
+\label{fig:methodology}
+\end{figure*}
+% --- END METHODOLOGY FLOW DIAGRAM ---
+
+\subsubsection{Network Entities}
+
+The system consists of the following entities:
+
+\textbf{Smart Meter ($M_i$):}  
+A smart meter fitted on the consumer side measures the electricity usage and grid parameters, including voltage, frequency and load periodically. Such devices send telemetry data to the utility server at periodic rates. Computationally intensive cryptographic operations should be avoided due to their having a small processing capability and energy limitations.
+
+\textbf{Utility Server ($S$):}  
+The utility server is the control center that gathers telemetry information \hl{from} various smart meters and carries out grid monitoring, anomaly detection, and control.
+
+\textbf{Communication Network:}  
+Smart meters are able to communicate with utility server via heterogeneous communication channels like RF mesh networks and power-line communication (PLC) or cellular networks. \hl{These channels can either be lost, delayed or reordering messages.}
+
+\subsubsection{Hash Chain Construction}
+
+During session initialisation, the smart meter generates a hash chain derived from a random seed $R_N$. The chain is constructed using a secure hash function $H(\cdot)$ as follows: $R_{i-1} = H(R_i), \quad i = N, N-1, \dots ,1$. The final value $R_0$ serves as the trust anchor stored by the server for future verification.
+
+\subsubsection{Session initialisation}
+
+A root session key $SK_0$ is established during the initialisation phase using post-quantum cryptographic primitives. This key serves as the starting point for the symmetric ratcheting process.
+
+\subsubsection{Key Ratcheting Mechanism}
+
+For each telemetry transmission step $k$, the smart meter reveals the next hash value $R_k$ and derives a new session key using a key derivation function: $SK_k = KDF(SK_{k-1} \parallel R_{k-1} \parallel R_k \parallel ID_M \parallel ID_S)$, where $ID_M$ and $ID_S$ denote the identities of the smart meter and server respectively. Including the identities in the derivation process prevents identity misbinding and unknown key-share attacks.
+
+\subsubsection{Telemetry Message Construction}
+
+For each telemetry message $m_k$, the smart meter encrypts the payload using the derived session key: $C_k = Enc_{SK_k}(ID_M \parallel ID_S \parallel R_{k-1} \parallel m_k)$. The complete transmitted message consists of the plaintext hash value and the ciphertext payload: $Message_k = R_k \parallel C_k$.
+
+\subsubsection{Server Verification}
+
+Upon receiving a message, the server first verifies the integrity of the hash chain by checking the pre-image relationship: $H(R_k) \stackrel{?}{=} R_{k-1}$. If the verification succeeds, the server derives the session key using the same key derivation function and decrypts the payload.
+
+\subsection{Threat Model}
+
+The security of the proposed framework is evaluated under a strong adversarial model commonly used in cryptographic protocol analysis.
+
+\subsubsection{Adversary Capabilities}
+
+The adversary is assumed to have full control over the communication network. Specifically, the adversary can:
+
+\begin{itemize}
+\item Eavesdrop on all communication between smart meters and the utility server.
+\item Intercept and modify transmitted messages.
+\item Replay previously captured messages.
+\item Inject malicious packets into the network.
+\item Attempt to impersonate legitimate entities.
+\end{itemize}
+
+Nevertheless, the adversary will not be able to compromise the cryptographic primitives like secure hash functions, symmetric encryption schemes, or post-quantum cryptography algorithm without holding the respective secret keys.
+
+Moreover, the adversary is supposed to be able to conduct quantum-computing that is able to break classical public-key cryptography (like RSA or ECC). Thus, the suggested scheme is based on the post-quantum cryptography to establish initial keys.
+
+\subsubsection{Attack Scenarios}
+
+Within this adversarial model, the following attacks are considered.
+
+\textbf{Replay Attacks:}  
+An attacker can seek to re-transmit telemetry messages which were pre-captured. The hash-ratcheting is used to make sure that a message is never reused by sending it with a different hash. 
+
+\textbf{Man-in-the-Middle Attacks:} An attacker can also seek to steal communication at the time of establishing a session. Authenticated post-quantum key exchange is used to ensure that the unauthorized manipulation of the session key is not possible. 
+
+\textbf{Identity Misbinding Attacks:} An attacker can also aim to extract the server to connect the session key with the incorrect device identity. This assault is addressed by binding the identities of the device to the key derivation function directly. 
+
+\textbf{Desynchronisation Attacks:} The smart grid communication networks can lose packets, and as a result, the attackers can seek to take advantage of the synchronisation failure. The protocol reduces this through permitting the server to apply the hash function repeatedly to reconstruct lost hash values. 
+
+\textbf{Quantum Cryptanalysis:} In the future, there are possibilities of the \hl{adversaries} with quantum computing power trying to compromise classical cryptographic keys. All the primitives used in post-quantum cryptography during the session setup are resistant to such attacks.
+
+\subsubsection{Security Objectives}
+
+The proposed framework aims to achieve the following security goals:
+
+\begin{itemize}
+\item Confidentiality of telemetry messages and session keys.
+\item Authentication of communicating entities.
+\item Integrity of transmitted telemetry data.
+\item Resistance to replay and impersonation attacks.
+\item Forward secrecy through continuous key ratcheting.
+\item Robustness against packet loss and network instability.
+\end{itemize}
+
+%------------------------------------------------
+% --- SECTION IV: PROPOSED QUANTUM-RESILIENT FRAMEWORK ---
+\section{Proposed Quantum-Resilient Framework}
+The framework proposed enables high frequency telemetry with a quantum-secure root of trust. It switches between computationally hard PQC computations in the initialisation phase to a very lightweight and hardened symmetric ratchet to continue data streaming.
+
+\subsection{Phase 1: PQC initialisation and Secure Anchor Binding}
+It starts with a mutually authenticating and encapsulation of key. To avoid the threat of the Harvest Now, Decrypt Later (HNDL) we apply CRYSTALS-Kyber-768 in key exchange and Dilithium-III in identity verification.
+
+\begin{enumerate}
+    \item \textbf{Root Key Establishment:} The Server ($S$) and Meter ($M_i$) derive a shared shared root session key $SK_0$.
+    \item \textbf{Hash Chain Anchor:} $M_i$ generates a random seed $R_N$ and computes a chain of $N$ SHA-3 hashes: $R_{i-1} = H(R_i)$ for $i=N, \dots, 1$.
+    \item \textbf{Hardened Binding:} To prevent \hl{desynchronisation} and replay attacks identified during formal verification, $M_i$ signs the trust anchor $R_0$ and encrypts the signature using $SK_0$: $C_{anchor} = Enc_{SK_0}(R_0 \parallel Sign_{sk_M}(R_0))$.
+\end{enumerate}
+This step cryptographically binds the physical device identity and the specific PQC session to the hash-ratchet sequence.
+
+\subsection{Phase 2: Context-Aware Key Ratcheting}
+At each telemetry period $k$, the meter changes the session key. In order to curb Identity Misbinding and Unknown Key-Share (UKS) attacks, we use a bound Key Derivation Function (KDF) in which device identities and the last hash state are included: $SK_k = KDF(SK_{k-1} \parallel R_{k-1} \parallel R_k \parallel ID_M \parallel ID_S)$. By embedding $ID_M$ and $ID_S$ into the ratchet, the protocol ensures that a compromised key from one meter cannot be re-purposed to impersonate another.
+
+\subsection{Phase 3: Telemetry Transmission and Self-Healing}
+The meter transmits the telemetry payload $m_k$ as follows: $Msg_k = R_k \parallel Enc_{SK_k}(ID_M \parallel ID_S \parallel R_{k-1} \parallel m_k)$. 
+\textbf{Packet Loss Resilience:} If message $k$ is lost and message $j$ arrives ($j > k$), the server performs a Fast-Forward Recovery. It iteratively hashes $R_j$ until it matches the stored state $R_{k-1}$ ($H^{(j-k)}(R_j) = R_{k-1}$). In the process of verification, the server then computes the intermediate keys that are used to decode the current message to provide continuity in unreliable Smart Grids networks (PLC/RF-Mesh).
+
+\subsection{State-Aware Grid Decay and Rekeying}
+We eliminate the acute rekeying by a State-Aware Grid Decay Function.  The session validity $P_{valid}$ decays based on hash exhaustion, time, and physical grid stability: $P_{valid} = \exp\left( - \left( \lambda_1 \frac{k}{N} + \lambda_2 \Delta t + \lambda_3 \gamma_{grid} \right) \right)$. The Grid Volatility Index ($\gamma_{grid}$) monitors voltage deviations and intrusion detection scores. If $\gamma_{grid}$ spikes, $P_{valid}$ drops below a security threshold $\tau$, triggering an immediate PQC re-handshake to protect critical grid control commands with fresh quantum entropy.
+
+% --- SECTION V: FORMAL VERIFICATION AND SECURITY ANALYSIS ---
+\section{Formal Verification and Security Analysis}
+
+\subsection{Scyther-Based Formal Verification}
+The Scyther tool simulated and complained over the Dolev-Yao adversary model on the protocol. The test was made against five major security claims; the Secrecy of the root key ($SK_0$), Secrecy of telemetry ($m_k$), the Non-injective Agreement (Niagree) and the Synchronisation (Nisynch).
+
+\textbf{Verification Insights:}Early versions of the protocol were found to have a replay risk and a chicken-and-egg vulnerability in the anchor exchange decryption. They were alleviated by the disclosure of $R_k$ as plaintext hint after verification of its pre-image with $R_{k-1}$. The last hardened protocol attained an All Ok status in all claims (Table \ref{tab:scyther}).
+
+\begin{table}[h]
+\centering
+\caption{Formal Verification Results (Scyther)}
+\label{tab:scyther}
+\begin{tabular}{lllc}
+\toprule
+Entity & Claim Type & Parameter & Result \\
+\midrule
+Smart Meter & Secret & Root Key ($SK_0$) & \textbf{Verified} \\
+Smart Meter & Secret & Telemetry ($m_k$) & \textbf{Verified} \\
+Utility Server & Niagree & ID Binding ($ID_M, ID_S$) & \textbf{Verified} \\
+Utility Server & Nisynch & Session Synchronisation & \textbf{Verified} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\hl{These results formally prove the security claims as Scyther verifies or denies properties of protocols, like secrecy and authentication, in a symbolic adversarial model} \cite{cremers-no-date}.
+
+\subsection{Adversarial Analysis}
+\begin{enumerate}
+    \item \textbf{Quantum Resilience:} The protocol is resistant to the Shor algorithm in a manner of lattice-based Kyber and Dilithium, which prevents the so-called Harvest Now, Decrypt Later attacks.
+    \item \textbf{Forward Secrecy:} The one-way nature of SHA-3 ensures that even if $SK_k$ is compromised, an attacker cannot compute $H^{-1}$ to recover $SK_{k-1}$, preserving the confidentiality of past grid data.
+    \item \textbf{Replay and MITM Resistance:} Every telemetry packet is uniquely bound to a specific hash state $R_k$. Replaying a packet $Msg_{k-1}$ during interval $k$ causes a derivation mismatch in the bound KDF, resulting in immediate rejection by the server.
+    \item \textbf{Identity Misbinding Protection:} The explicit inclusion of ($ID_M, ID_S$) to the KDF makes sure that the utility server will not be duped into identifying the telemetry of one meter to the identity of the other meter- which is vital in proper billing and load balancing.
+\end{enumerate}
+
+\subsection{Performance Discussion}
+Analytical modelling indicates that \hl{once the PQC initialisation has taken place}, the per-message overhead is lowered to $T_H + T_{Enc}$. This offers a high level of reduction in the computational latency levels compared to pure PQC structures and therefore, it is viable in legacy smart meters with limited processing cores whilst ensuring maximum security levels.
+%------------------------------------------------
+\section{Performance Evaluation}
+\hl{Selected cryptographic primitives are to NIST current standards. The ML-KEM-768 parameter set is part of ML-KEM, a standardisation of CRYSTALS-Kyber by NIST to be used for post-quantum key establishment. The standardisation of the ML-DSA is based on CRYSTALS-Dilithium. SHA3-256 is a member of the SHA-3 family standardised in FIPS 202 and AES-GCM is an authenticated encryption method based on AES and ECB.}\cite{technology-2024,technology-2024-02,technology-2015,dworkin-2007}. Additionally, HKDF-SHA3 is utilized as the key derivation function.
+% \begin{table}[h]
+% \centering
+% \caption{Cryptographic Parameters Used in the Protocol}
+% \label{tab:crypto}
+% \begin{tabular}{ll}
+% \toprule
+% Component & Algorithm \\
+% \midrule
+% Post-Quantum Key Exchange & CRYSTALS-Kyber-768 \\
+% Digital Signature & CRYSTALS-Dilithium-III \\
+% Hash Function & SHA3-256 \\
+% Symmetric Encryption & AES-256-GCM \\
+% Key Derivation Function & HKDF-SHA3 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+In this section, the performance of the proposed quantum-resilient hash-ratcheting protocol will be estimated regarding its cost on computation, communication overhead, and comparison with current smart grid security measures. The discussion deals with the operational needs of Advanced Metering Infrastructure (AMI) whereby smart meters work within limited computing and bandwidth facilities.
+
+\subsection{Computation Cost}
+
+The computational complexity of the proposed protocol primarily depends on Post-quantum key encapsulation (PQC-KEM), Cryptographic hash operations and Symmetric encryption/decryption.
+
+\begin{table}[h]
+\centering
+\caption{\hl{Embedded Benchmark Evidence for PQC Operations}}
+\label{tab:cost}
+\begin{tabular}{l c p{2cm}}
+\toprule
+Operation & Reported Cycles & Equivalent Time at 24 MHz \\
+\midrule
+\hl{Kyber-768 Key Generation} & \hl{718k} & \hl{29.92 ms} \\
+\hl{Kyber-768 Encapsulation} & \hl{870k} & \hl{36.25 ms} \\
+\hl{Kyber-768 Decapsulation} & \hl{796k} & \hl{33.17 ms} \\
+\hl{Dilithium-III Signature Generation} & \hl{6623k} & \hl{275.96 ms} \\
+\hl{Dilithium-III Signature Verification} & \hl{2692k} & \hl{112.17 ms} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hl{The operation costs in Table}~\ref{tab:cost} \hl{are taken from a Cortex-M4 benchmark study of optimized Kyber and Dilithium implementations. The benchmark setup was based on pqm4, used a 24 MHz Cortex-M4 clock, arm-none-eabi-gcc 10.2.1 with} \texttt{-O3}\hl{, pqm4 Keccak, and hardware randomness} \cite{cryptoeprint:2022/112}\hl{The equivalent time is computed as:} $T_{ms} = \frac{\text{cycle count}}{24 \times 10^6} \times 1000$.
+
+Let $T_{KEM}$, $T_H$, $T_{Enc}$, and $T_{Dec}$ represent the execution time for post-quantum key encapsulation, hash function computation, symmetric encryption, and symmetric decryption, respectively.
+
+During the initialisation phase, the smart meter and server perform a PQC key establishment to derive the root key $SK_0$. The computational cost of this phase can be approximated as $C_{init} = T_{KEM} + 2T_H$. After initialisation, the ratcheting process derives a new session key for each telemetry message using the hash function $SK_k = H(SK_{k-1} \parallel R_{k-1} \parallel R_k)$. Thus, the cost per telemetry message becomes $C_{msg} = T_H + T_{Enc} + T_{Dec}$. The hash operations and symmetric encryption are lightweight in terms of computation hence continuing cost of communication is low upon the first key exchange. \hl{The total processing cost for a given session is therefore:} $C_{total} = C_{init} + n(T_H + T_{Enc} + T_{Dec})$.
+
+\subsection{Communication Overhead}
+Let $|ID|$, $|R|$, $|C|$, and $|K_{PQC}|$ represent the sizes of the device identity, random nonce, ciphertext, and post-quantum key encapsulation message, respectively.
+
+During the initialisation stage, the total message size exchanged between the smart meter and server can be approximated as $Comm_{init} = |ID_M| + |ID_S| + |R_0| + |K_{PQC}|$. For each telemetry message, the transmitted packet contains the ciphertext and the ratchet counter: $Comm_{msg} = |C_k| + |counter|$. Assuming $n$ telemetry messages are transmitted during a session, the total communication overhead becomes $Comm_{total} = Comm_{init} + n \cdot Comm_{msg}$.
+
+Since in the normal operation the protocol includes no repeated public-key interactions, the communication bandwidth is much less than those schemes that emit many asymmetric cryptographic interactions.
+
+\subsection{Comparison with Existing Approaches}
+
+In order to assess efficiency of the suggested protocol, we present it in comparison to various representative smart grid security mechanisms which are widely used in AMI environment.
+
+\begin{table}[h]
+\centering
+\caption{Comparison with Existing SG Security Protocols}
+\label{tab:comparison}
+% Use tabularx with \columnwidth and the 'X' column type
+\begin{tabularx}{\columnwidth}{Xccc}
+\toprule
+\textbf{Protocol} & \textbf{PQC Support} & \textbf{Forward Secrecy} & \textbf{Cost} \\
+\midrule
+RSA-Based AMI Security & No & No & High \\
+ECC-Based Authentication & No & Partial & Moderate \\
+Blockchain-Based Security & No & Yes & Very High \\
+\textbf{Proposed Protocol} & \textbf{Yes} & \textbf{Yes} & \textbf{Low} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The classical smart grid authentication schemes are based on classical PK cryptography like RSA or ECC, which are not immune to quantum attacks. By contrast, the proposed protocol uses post-quantum cryptographic primitives in setting up the session but incurs the minimal computational cost by hash-based ratcheting.
+
+Moreover, the proposed protocol has lightweight security that fits small-latency and small-computational smart grid communication compared to blockchain-based security measures that present momentous delays and computational stress.
+
+In general, the performance study shows that the protocol will provide balance between a high level of post-quantum security and an effective functioning in devices of the smart grid that have a limited amount of resources.
+
+\subsection{Storage Overhead}
+
+During protocol execution, smart meters must store the current session key $SK_k$, the current hash-chain state $R_k$, and the device identities $ID_M, ID_S$.
+
+The total storage requirement can be approximated as $S_{total} = |SK| + |R| + |ID_M| + |ID_S|$. With 256bit keys and 128bit identities, the amount of memory will be less than 128 bytes, which is easily achievable with modern smart meter equipments.
+
+%------------------------------------------------
+\section{Conclusion and Future Work}
+
+\subsection{Conclusion}
+Post-Quantum Cryptography (PQC) has fully moved beyond theoretical luxury and has become a security requirement in Smart Grid infrastructure. Nonetheless, a trade off must exist between quantum resilience and operational efficiency that is required by the computation capabilities of Advanced Metering Infrastructure (AMI). Our hybrid Quantum-Resilient Hash-Ratcheting Framework that we proposed in this paper attempts to solve this trade-off.\hl{The framework thus also significantly lowers the amount of repetition of public-key or post-quantum operations in the session initialisation and the telemetry transmission.}
+
+One of the major contributions of this work is the formal hardening of the protocol with the help of Scyther verification tool that guaranteed the resistance to replay, identity misbinding, and Desynchronisation attacks. Moreover, with the added State-Aware Grid Decay functionality, we also make sure that cryptographic re-keying is induced not only by time, but also by physical grid volatility ($\gamma_{grid}$), to offer a cyber-physical security. The outcome is a strong, scalable, and energy-efficient architecture that would ensure the resilience of the legacy and recent smart meters to the looming threat of quantum-enabled attackers.
+
+\subsection{Future Work}
+
+Future studies will be based on the adoption of a physical deployment on industrial-grade embedded systems, e.g., ARM Cortex-M33 and RISC-V, to quantify actual energy of the impact of hardware-accelerated NTT (Number Theoretic Transform) and hardware-accelerated NTT performance. Another topic that we plan to discuss is how Federated Learning can be applied in the edge to dynamically optimise the weights of the Grid Volatility Index($\gamma_{grid}$) to re-key correspondingly and more precisely anomaly-driven. Lastly, the challenge of researching the resistance of side-channel attack on the proposed PQC-ratcheting logic of resource-constrained smart meters is also an important backburner to the physical security of the worldwide energy grid in the long term.
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
